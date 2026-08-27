@@ -9,27 +9,37 @@
 import Foundation
 
 class NetworkRequestSniffableUrlProtocol: URLProtocol {
-    
-    open override class func canInit(with request: URLRequest) -> Bool {
+
+    // The URL loading system consults this protocol through two entry points: once per
+    // connection a task establishes, and once per URLRequest every time the URL cache
+    // compares requests for equivalence (both sides of each comparison). Only the task
+    // variant maps 1:1 to requests that reach the wire, so sniffing happens here. Each
+    // redirect hop establishes its own connection and is captured as the separate request
+    // it is.
+    open override class func canInit(with task: URLSessionTask) -> Bool {
+        guard let request = task.currentRequest else {
+            return false
+        }
         if NetworkInterceptor.shared.isRequestRedirectable(urlRequest: request) {
             return false
         }
-        if let httpHeaders = request.allHTTPHeaderFields, httpHeaders.isEmpty {
+        let headers = request.allHTTPHeaderFields
+        if headers?.isEmpty == true {
             return false
         }
-        if let httpHeaders = request.allHTTPHeaderFields, let refiredValue = httpHeaders["Refired"], refiredValue == "true" {
-            return false
-        }
-        if let _ = URLProtocol.property(forKey: "NetworkRequestSniffableUrlProtocol", in: request) {
+        if headers?["Refired"] == "true" {
             return false
         }
         NetworkInterceptor.shared.sniffRequest(urlRequest: request)
         return false
     }
-    
-    open override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-        let mutableRequest: NSMutableURLRequest = (request as NSURLRequest).mutableCopy() as! NSMutableURLRequest
-        URLProtocol.setProperty("YES", forKey: "NetworkRequestSniffableUrlProtocol", in: mutableRequest)
-        return mutableRequest.copy() as! URLRequest
+
+    // Required because URLProtocol declares it abstract, and must stay side-effect free: the
+    // cache probes described above would report one request as several.
+    //
+    // The trade-off is deliberate: a load path with no URLSessionTask is only ever consulted
+    // here, so it goes uncaptured. That is NSURLConnection, deprecated since iOS 9.
+    open override class func canInit(with request: URLRequest) -> Bool {
+        return false
     }
 }
