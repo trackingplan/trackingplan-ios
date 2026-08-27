@@ -76,13 +76,13 @@ struct TrackingplanTrack: Encodable {
     let sdk: String
     let sdk_version: String
     let sampling_rate: Int?
-    let sampling_mode: String?
+    let adaptive_sampling_mode: String?
     let session_id: String
     let debug: Bool
 
     private enum CodingKeys: String, CodingKey {
         case provider, request, context, tp_id, source_alias, environment
-        case tags, ts, sdk, sdk_version, sampling_rate, sampling_mode, session_id, debug
+        case tags, ts, sdk, sdk_version, sampling_rate, adaptive_sampling_mode, session_id, debug
     }
 
     init(request: TrackingplanTrackRequest, provider: String, sampleRate: Int?, samplingMode: String?, sessionId: String, config: TrackingplanConfig) {
@@ -96,7 +96,7 @@ struct TrackingplanTrack: Encodable {
         self.sdk = TrackingplanManager.sdk
         self.sdk_version = TrackingplanManager.sdkVersion
         self.sampling_rate = sampleRate
-        self.sampling_mode = samplingMode
+        self.adaptive_sampling_mode = samplingMode
         self.session_id = sessionId
         self.debug = config.debug
 
@@ -124,7 +124,7 @@ struct TrackingplanTrack: Encodable {
         // Note: If sampling_rate is nil, it's intentionally omitted to signal a bug in the SDK.
         // Ingest will log this case and use a default value of 1.
         try container.encodeIfPresent(sampling_rate, forKey: .sampling_rate)
-        try container.encodeIfPresent(sampling_mode, forKey: .sampling_mode)
+        try container.encodeIfPresent(adaptive_sampling_mode, forKey: .adaptive_sampling_mode)
         try container.encode(session_id, forKey: .session_id)
         try container.encode(debug, forKey: .debug)
     }

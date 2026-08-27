@@ -44,7 +44,7 @@ final class FirebaseInstrumentedTests: BaseInstrumentedTest {
         logger.expectMessageStartingWithAndContaining(prefix: "Batch:", contains: [
             "\"endpoint\":\"https:\\/\\/app-measurement.com\\/a\"",
             "\"sampling_rate\":1",
-            "\"sampling_mode\":\"ADAPTIVE\\/EVENT_DICE\\/EVENT_MATCHED\""
+            "\"adaptive_sampling_mode\":\"ADAPTIVE\\/EVENT_DICE\\/EVENT_MATCHED\""
         ])
 
         instance.processRequest(createFakeFirebaseRequest(eventNames: ["purchase"]))

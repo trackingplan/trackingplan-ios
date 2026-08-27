@@ -218,7 +218,7 @@ final class PreQueueTests: BaseInstrumentedTest {
         // When - Process amplitude request (should be rescued by adaptive sampling)
         logger.reset()
         logger.expectExactMessage(message: "Processing request POST https://api.amplitude.com/batch")
-        logger.expectMessageStartingWithAndContaining(prefix: "Batch:", contains: ["\"endpoint\":\"https:\\/\\/api.amplitude.com\\/batch\"", "\"sampling_rate\":1", "\"sampling_mode\":\"ADAPTIVE\\/EVENT_DICE\\/EVENT_MATCHED\""])
+        logger.expectMessageStartingWithAndContaining(prefix: "Batch:", contains: ["\"endpoint\":\"https:\\/\\/api.amplitude.com\\/batch\"", "\"sampling_rate\":1", "\"adaptive_sampling_mode\":\"ADAPTIVE\\/EVENT_DICE\\/EVENT_MATCHED\""])
 
         instance?.processRequest(createFakeAmplitudeRequest())
         instance?.flushQueue()
