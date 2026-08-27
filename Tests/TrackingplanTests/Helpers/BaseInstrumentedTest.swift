@@ -101,5 +101,7 @@ class BaseInstrumentedTest: XCTestCase {
 
         instance.processRequest(createFakeRequest())
         instance.flushQueue()
+        // Drain the SDK serial queue so DEBUG logs (e.g. Batch:) are emitted before assertions.
+        instance.serialQueue.sync {}
     }
 }
