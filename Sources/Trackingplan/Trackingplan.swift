@@ -238,6 +238,7 @@ private var defaultProviderDomains: Dictionary<String, String> =
     "klaviyo.com/api/track": "klaviyo",
     "px.ads.linkedin.com": "linkedin",
     "matomo.php": "matomo",
+    "piwik.php": "matomo",
     "api.mixpanel.com/track": "mixpanel",
     "api-eu.mixpanel.com/track": "mixpanel",
     "logx.optimizely.com/v1/events": "optimizely",
@@ -249,6 +250,7 @@ private var defaultProviderDomains: Dictionary<String, String> =
     "segmentapi": "segment",
     "seg-api": "segment",
     "segment-api": "segment",
+    "tr.snapchat.com": "snapchat",
     "analytics.us.tiktok.com/api/v1/app_sdk/batch": "tiktok",
     "analytics.us.tiktok.com/api/v1/app_sdk/monitor": "tiktok",
     "/i/adsct": "twitter"
