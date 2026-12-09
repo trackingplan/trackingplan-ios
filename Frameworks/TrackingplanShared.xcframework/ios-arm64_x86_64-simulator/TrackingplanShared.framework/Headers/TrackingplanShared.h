@@ -342,6 +342,7 @@ __attribute__((swift_name("Storage")))
 - (BOOL)isFirstTimeExecution __attribute__((swift_name("isFirstTimeExecution()")));
 - (TrackingplanSharedTrackingplanSession *)loadSession __attribute__((swift_name("loadSession()")));
 - (BOOL)loadTrackingEnabled __attribute__((swift_name("loadTrackingEnabled()")));
+- (TrackingplanSharedBoolean * _Nullable)recomputeTrackingEnabledIfNeededCachedConfig:(TrackingplanSharedTrackingplanIngestConfig *)cachedConfig environment:(NSString *)environment __attribute__((swift_name("recomputeTrackingEnabledIfNeeded(cachedConfig:environment:)")));
 - (void)saveFirstTimeExecutionTimestamp:(int64_t)timestamp __attribute__((swift_name("saveFirstTimeExecution(timestamp:)")));
 - (void)saveFirstTimeExecutionNow __attribute__((swift_name("saveFirstTimeExecutionNow()")));
 - (void)saveLastDauEventSentTimeNow __attribute__((swift_name("saveLastDauEventSentTimeNow()")));

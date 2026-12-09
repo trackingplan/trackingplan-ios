@@ -12,6 +12,7 @@ final class TrackingplanTests: XCTestCase {
             instance.serialQueue.sync {}
         }
         TrackingplanManager.sharedInstance.mainInstance = nil
+        BaseInstrumentedTest.removeSdkPreferences()
     }
 
     func testUpdateTagsAfterInitialization() {

@@ -36,12 +36,29 @@ class BaseInstrumentedTest: XCTestCase {
         stopTrackingplan()
         TrackingplanManager.logger.removeLogger(logger)
         TrackingplanShared.ServiceLocator.shared.reset()
+        Self.removeSdkPreferences()
         super.tearDown()
+    }
+
+    /// The test process has no bundle, so the SDK's preferences land in the simulator-wide
+    /// domains, where every app on that simulator reads them through its own suites. Removing
+    /// them keeps test values (such as a disabled tracking state) out of apps run there later.
+    static func removeSdkPreferences() {
+        for name in ["com.trackingplan.sdk", "com.trackingplan.sdk.cache",
+                     "com.trackingplan.sdk.ignore_sampling"] {
+            UserDefaults.standard.removePersistentDomain(forName: name)
+        }
     }
 
     // MARK: - Helpers
 
-    func startTrackingplan(tpId: String = testTpId, environment: String = testEnvironment, fakeSampling: Bool = true, dryRun: Bool = true) {
+    func startTrackingplan(
+        tpId: String = testTpId,
+        environment: String = testEnvironment,
+        fakeSampling: Bool = true,
+        dryRun: Bool = true,
+        regressionTesting: Bool = false
+    ) {
         // Pre-populate cache before initialize to avoid network downloads in tests
         if fakeSampling {
             let storage = try! TrackingplanShared.Storage.companion.create(tpId: tpId, environment: environment)
@@ -50,13 +67,19 @@ class BaseInstrumentedTest: XCTestCase {
             storage.saveTrackingEnabled(enabled: true)
         }
 
+        var tags = ["tag1": "value1"]
+        if regressionTesting {
+            tags["test_session_name"] = "session"
+            tags["test_title"] = "title"
+        }
+
         let instance = Trackingplan.initialize(
             tpId: tpId,
             environment: environment,
-            tags: ["tag1": "value1"],
+            tags: tags,
             debug: true,
             dryRun: dryRun,
-            regressionTesting: false
+            regressionTesting: regressionTesting
         )
 
         XCTAssertNotNil(instance, "Trackingplan should initialize successfully")
@@ -84,6 +107,9 @@ class BaseInstrumentedTest: XCTestCase {
         storage2.clear()
         let storage3 = try! TrackingplanShared.Storage.companion.create(tpId: "TP873633", environment: "preproduction")
         storage3.clear()
+
+        TrackingplanInstance.ignoringSamplingDefaults?.removeObject(
+            forKey: TrackingplanInstance.ignoringSamplingSessionIdKey)
     }
 
     func createFakeRequest() -> URLRequest {

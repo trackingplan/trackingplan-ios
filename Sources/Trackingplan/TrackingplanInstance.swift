@@ -13,6 +13,12 @@ open class TrackingplanInstance {
 
     private static let interceptor = NetworkInterceptor()
 
+    // ID of the last session created while ignoring sampling. Runs that ignore sampling and runs
+    // that sample never resume each other's session, whatever the ingest config says.
+    static let ignoringSamplingDefaults =
+        UserDefaults(suiteName: "com.trackingplan.sdk.ignore_sampling")
+    static let ignoringSamplingSessionIdKey = "session_id"
+
     private let logger: TrackingPlanLogger
 
     private let networkManager: TrackingplanNetworkManager
@@ -102,7 +108,9 @@ open class TrackingplanInstance {
 
         // Force loading/downloading ingest config every 24 hours as it might not
         // be downloaded in case of long sessions (a session spanning over a period larger than 24 hours).
-        let _ = loadOrDownloadIngestConfig()
+        if !config.ignoreSampling {
+            let _ = loadOrDownloadIngestConfig()
+        }
 
         // Note that new session is started (and previous one is expired) after a period of inactivity
         // Let's assume that queue was empty before the app received new activity so any pending
@@ -173,9 +181,14 @@ open class TrackingplanInstance {
     private func restoreOrCreateSession() -> TrackingplanShared.TrackingplanSession {
 
         let session = storage.loadSession()
+        let ignoringSamplingSessionId = Self.ignoringSamplingDefaults?.string(
+            forKey: Self.ignoringSamplingSessionIdKey)
 
-        // Restore session
-        if !session.hasExpired() {
+        if session.hasExpired() {
+            logger.debug("Previous session expired or doesn't exist. Creating a new session...")
+        } else if (session.sessionId == ignoringSamplingSessionId) != config.ignoreSampling {
+            logger.debug("Previous session was created in another sampling mode. Creating a new session...")
+        } else {
             logger.verbose("Previous session found and is still valid")
             if session.updateLastActivity() {
                 storage.saveSession(session: session)
@@ -184,12 +197,21 @@ open class TrackingplanInstance {
             return session
         }
 
-        logger.debug("Previous session expired or doesn't exist. Creating a new session...")
-
         var newSession: TrackingplanShared.TrackingplanSession
 
-        let ingestConfig = loadOrDownloadIngestConfig()
-        if let ingestConfig = ingestConfig, !storage.ingestConfigCache.hasExpired() {
+        // Ignoring sampling never reads nor writes the ingest config cache or the tracking
+        // decision: a cached sampled-out decision must not apply here, and rate 1 must never
+        // reach runs that sample.
+        if config.ignoreSampling {
+            newSession = TrackingplanShared.TrackingplanSession.companion.doNewSession(
+                samplingRate: 1,
+                trackingEnabled: true,
+                samplingOptions: SamplingOptions.companion.EMPTY)
+            Self.ignoringSamplingDefaults?.set(
+                newSession.sessionId, forKey: Self.ignoringSamplingSessionIdKey)
+            logger.debug("New session created with tracking enabled because sampling is ignored")
+        } else if let ingestConfig = loadOrDownloadIngestConfig(),
+                  !storage.ingestConfigCache.hasExpired() {
             let samplingRate = ingestConfig.getSamplingRate(environment: config.environment)
             let trackingEnabled = storage.loadTrackingEnabled()
             let samplingOptions = ingestConfig.options
@@ -214,22 +236,16 @@ open class TrackingplanInstance {
         // Try loading from cache first
         if let cachedConfig = storage.ingestConfigCache.loadIfValid() {
             logger.debug("Previous ingest config found and is still valid")
+            if let recomputed = storage.recomputeTrackingEnabledIfNeeded(
+                cachedConfig: cachedConfig, environment: config.environment
+            ) {
+                logger.debug("Tracking enabled recomputed for environment: \(recomputed.boolValue)")
+            }
             logger.debug("Sampling rate: \(cachedConfig.getSamplingRate(environment: config.environment))")
             return cachedConfig
         }
 
         TrackingplanManager.logger.debug("Ingest config expired or not found. Downloading...")
-
-        if config.ignoreSampling {
-            let fakeConfigJson = "{\"sample_rate\": 1}"
-            try? storage.ingestConfigCache.save(jsonContent: fakeConfigJson)
-            let fakeConfig = try! TrackingplanShared.TrackingplanIngestConfigParser.shared.parse(jsonString: fakeConfigJson)
-            let trackingEnabled = fakeConfig.shouldEnableTracking(environment: config.environment)
-            storage.saveTrackingEnabled(enabled: trackingEnabled)
-            TrackingplanManager.logger.debug("Ingest config downloaded and saved")
-            TrackingplanManager.logger.debug("Sampling rate: \(fakeConfig.getSamplingRate(environment: config.environment))")
-            return fakeConfig
-        }
 
         // Do sync download since this function must be called from Trackingplan serialQueue
         var numAttempts = 2
