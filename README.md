@@ -17,7 +17,7 @@ iOS 14.0 or later.
 
 ## Install the SDK
 
-The recommended way to install Trackingplan for iOS is using Swift Package Manager because it makes it simple to install and upgrade.
+Install Trackingplan for iOS using Swift Package Manager, the only supported way to install and upgrade the SDK.
 
 First, add the Trackingplan dependency using Xcode, like so:
 
@@ -124,38 +124,17 @@ The `updateTags` method:
 - Can be called from any thread (thread-safe)
 - Takes effect immediately for all subsequent tracked events
 
-## Can I install SDK using Cocoapods?
+## Can I install the SDK using CocoaPods?
 
-Yes, we also support installation using CocoaPods.
+No. CocoaPods is no longer supported: CocoaPods stopped accepting new versions of libraries ([announcement](https://blog.cocoapods.org/CocoaPods-Specs-Repo/)), so new versions of the SDK ship only through Swift Package Manager. Versions installed with CocoaPods will not receive any updates, and a Podfile that points to this repository without a `:tag` will stop resolving with the next SDK release.
 
-First, add the Trackingplan dependency to your Podfile, like so:
+If you installed Trackingplan with CocoaPods, please move to Swift Package Manager to keep receiving fixes and improvements:
 
-```ruby
-pod 'Trackingplan', :git => 'https://github.com/trackingplan/trackingplan-ios.git', :tag => '2.2.0'
-```
+1. Remove the `pod 'Trackingplan'` line from your Podfile.
+2. Run `pod install` to remove the pod from your project.
+3. Add the package as described in [Install the SDK](#install-the-sdk).
 
-Then in your application delegate’s - `application(_:didFinishLaunchingWithOptions:)` method, set up the SDK like so:
-
-```swift
-// AppDelegate.swift
-func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    // Override point for customization after application launch.
-
-    // Initialize Trackingplan SDK
-    Trackingplan.initialize(tpId: "YOUR_TP_ID")
-
-    return true
-}
-```
-
-And of course, import the SDK:
-
-```swift
-// AppDelegate.swift
-import Trackingplan
-```
-
-All set!
+Your `import Trackingplan` and `Trackingplan.initialize(...)` code stays the same.
 
 ## Need help?
 Questions? Problems? Need more info? We can help! Contact us [here](mailto:team@trackingplan.com).
