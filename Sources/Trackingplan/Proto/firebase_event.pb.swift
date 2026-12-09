@@ -90,15 +90,42 @@ struct FirebaseProperty: Sendable {
 
   var key: String = String()
 
-  var strValue: String = String()
+  var strValue: String {
+    get {_strValue ?? String()}
+    set {_strValue = newValue}
+  }
+  /// Returns true if `strValue` has been explicitly set.
+  var hasStrValue: Bool {self._strValue != nil}
+  /// Clears the value of `strValue`. Subsequent reads from it will return its default value.
+  mutating func clearStrValue() {self._strValue = nil}
 
-  var numValue: UInt64 = 0
+  var numValue: UInt64 {
+    get {_numValue ?? 0}
+    set {_numValue = newValue}
+  }
+  /// Returns true if `numValue` has been explicitly set.
+  var hasNumValue: Bool {self._numValue != nil}
+  /// Clears the value of `numValue`. Subsequent reads from it will return its default value.
+  mutating func clearNumValue() {self._numValue = nil}
+
+  var doubleValue: Double {
+    get {_doubleValue ?? 0}
+    set {_doubleValue = newValue}
+  }
+  /// Returns true if `doubleValue` has been explicitly set.
+  var hasDoubleValue: Bool {self._doubleValue != nil}
+  /// Clears the value of `doubleValue`. Subsequent reads from it will return its default value.
+  mutating func clearDoubleValue() {self._doubleValue = nil}
 
   var itemsValue: [ListItem] = []
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
+
+  fileprivate var _strValue: String? = nil
+  fileprivate var _numValue: UInt64? = nil
+  fileprivate var _doubleValue: Double? = nil
 }
 
 struct FirebaseUserAttribute: Sendable {
@@ -108,13 +135,30 @@ struct FirebaseUserAttribute: Sendable {
 
   var key: String = String()
 
-  var strValue: String = String()
+  var strValue: String {
+    get {_strValue ?? String()}
+    set {_strValue = newValue}
+  }
+  /// Returns true if `strValue` has been explicitly set.
+  var hasStrValue: Bool {self._strValue != nil}
+  /// Clears the value of `strValue`. Subsequent reads from it will return its default value.
+  mutating func clearStrValue() {self._strValue = nil}
 
-  var numValue: UInt64 = 0
+  var numValue: UInt64 {
+    get {_numValue ?? 0}
+    set {_numValue = newValue}
+  }
+  /// Returns true if `numValue` has been explicitly set.
+  var hasNumValue: Bool {self._numValue != nil}
+  /// Clears the value of `numValue`. Subsequent reads from it will return its default value.
+  mutating func clearNumValue() {self._numValue = nil}
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
+
+  fileprivate var _strValue: String? = nil
+  fileprivate var _numValue: UInt64? = nil
 }
 
 struct ListItem: Sendable {
@@ -288,7 +332,7 @@ extension FirebaseEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
 
 extension FirebaseProperty: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = "FirebaseProperty"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}key\0\u{3}str_value\0\u{3}num_value\0\u{4}\u{3}items_value\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}key\0\u{3}str_value\0\u{3}num_value\0\u{4}\u{2}double_value\0\u{3}items_value\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -297,8 +341,9 @@ extension FirebaseProperty: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.key) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.strValue) }()
-      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.numValue) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self._strValue) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self._numValue) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self._doubleValue) }()
       case 6: try { try decoder.decodeRepeatedMessageField(value: &self.itemsValue) }()
       default: break
       }
@@ -306,15 +351,22 @@ extension FirebaseProperty: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
   }
 
   func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.key.isEmpty {
       try visitor.visitSingularStringField(value: self.key, fieldNumber: 1)
     }
-    if !self.strValue.isEmpty {
-      try visitor.visitSingularStringField(value: self.strValue, fieldNumber: 2)
-    }
-    if self.numValue != 0 {
-      try visitor.visitSingularUInt64Field(value: self.numValue, fieldNumber: 3)
-    }
+    try { if let v = self._strValue {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._numValue {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._doubleValue {
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 5)
+    } }()
     if !self.itemsValue.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.itemsValue, fieldNumber: 6)
     }
@@ -323,8 +375,9 @@ extension FirebaseProperty: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
 
   static func ==(lhs: FirebaseProperty, rhs: FirebaseProperty) -> Bool {
     if lhs.key != rhs.key {return false}
-    if lhs.strValue != rhs.strValue {return false}
-    if lhs.numValue != rhs.numValue {return false}
+    if lhs._strValue != rhs._strValue {return false}
+    if lhs._numValue != rhs._numValue {return false}
+    if lhs._doubleValue != rhs._doubleValue {return false}
     if lhs.itemsValue != rhs.itemsValue {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
@@ -342,30 +395,34 @@ extension FirebaseUserAttribute: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 2: try { try decoder.decodeSingularStringField(value: &self.key) }()
-      case 3: try { try decoder.decodeSingularStringField(value: &self.strValue) }()
-      case 4: try { try decoder.decodeSingularUInt64Field(value: &self.numValue) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self._strValue) }()
+      case 4: try { try decoder.decodeSingularUInt64Field(value: &self._numValue) }()
       default: break
       }
     }
   }
 
   func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.key.isEmpty {
       try visitor.visitSingularStringField(value: self.key, fieldNumber: 2)
     }
-    if !self.strValue.isEmpty {
-      try visitor.visitSingularStringField(value: self.strValue, fieldNumber: 3)
-    }
-    if self.numValue != 0 {
-      try visitor.visitSingularUInt64Field(value: self.numValue, fieldNumber: 4)
-    }
+    try { if let v = self._strValue {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._numValue {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 4)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: FirebaseUserAttribute, rhs: FirebaseUserAttribute) -> Bool {
     if lhs.key != rhs.key {return false}
-    if lhs.strValue != rhs.strValue {return false}
-    if lhs.numValue != rhs.numValue {return false}
+    if lhs._strValue != rhs._strValue {return false}
+    if lhs._numValue != rhs._numValue {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

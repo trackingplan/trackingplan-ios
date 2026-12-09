@@ -183,6 +183,16 @@ struct TrackingplanTrackRequest: Codable {
         self.isBodyIncomplete = URLProtocol.property(forKey: "TrackingplanBodyIncomplete", in: urlRequest) != nil ? true : nil
     }
 
+    /// A copy of `request` carrying another payload, as a request of its own.
+    init(copying request: TrackingplanTrackRequest, postPayload: String) {
+        self.endpoint = request.endpoint
+        self.method = request.method
+        self.post_payload = postPayload
+        self.post_payload_type = request.post_payload_type
+        self.request_id = UUID().uuidString.lowercased()
+        self.isBodyIncomplete = request.isBodyIncomplete
+    }
+
     // Used to create Trackingplan events
     init?(eventName: String) {
         let jsonObject: [String: String] = ["event_name": eventName]

@@ -19,6 +19,6 @@ Pod::Spec.new do |s|
   s.requires_arc      = true
   s.source_files = 'Sources/Trackingplan/**/*'
   s.vendored_frameworks = 'Frameworks/TrackingplanShared.xcframework'
-  s.dependency 'SwiftProtobuf', '~> 1.28'
+  s.dependency 'SwiftProtobuf', '~> 1.31'
 
 end

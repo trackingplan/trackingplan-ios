@@ -78,51 +78,114 @@ class TrackingplanNetworkManager {
             return
         }
 
-        // For Firebase protobuf payloads, build a synthetic JSON payload so the
-        // adaptive sampling matcher can extract event names from it.
-        let matchingPayload: String?
+        let tracks: [TrackingplanTrack]
         if provider == "googleanalyticsfirebase",
            let rawPayload = trackRequest.post_payload,
-           let eventNames = FirebasePayloadDecoder.extractEventNames(payload: rawPayload),
-           let syntheticPayload = FirebasePayloadDecoder.buildSyntheticPayload(eventNames: eventNames) {
-            matchingPayload = syntheticPayload
+           let upload = FirebasePayloadDecoder.decode(payload: rawPayload),
+           !upload.items.isEmpty {
+            tracks = firebaseTracks(upload: upload, trackRequest: trackRequest, provider: provider,
+                                    session: session)
         } else {
-            matchingPayload = trackRequest.post_payload
+            let result = session.evaluateSamplingDecision(request: TrackingplanShared.Request(
+                provider: provider, endpoint: trackRequest.endpoint,
+                payload: trackRequest.post_payload))
+            if let drop = result as? SamplingResult.Drop {
+                logger.debug("Request dropped (reason: \(drop.reason.value)) \(method) \(url)")
+                return
+            }
+            // After Drop check, result must be Include (sealed class has only two cases).
+            // Defensive programming: if cast fails, sampling_rate is omitted and ingest logs it.
+            let samplingResult = result as? SamplingResult.Include
+            // Int() conversion needed: KMP Int becomes Int32 in Swift, but iOS uses Int
+            let sampleRate = samplingResult.map { Int($0.effectiveSampleRate) }
+            tracks = [TrackingplanTrack(request: trackRequest,
+                                        provider: provider,
+                                        sampleRate: sampleRate,
+                                        samplingMode: samplingResult?.samplingMode.value,
+                                        sessionId: session.sessionId,
+                                        config: self.config)]
         }
 
-        let sharedRequest = TrackingplanShared.Request(
-            provider: provider,
-            endpoint: trackRequest.endpoint,
-            payload: matchingPayload
-        )
-        let result = session.evaluateSamplingDecision(request: sharedRequest)
-
-        // Handle the sealed class result (SamplingResult is either Drop or Include)
-        if let drop = result as? SamplingResult.Drop {
-            logger.debug("Request dropped (reason: \(drop.reason.value)) \(method) \(url)")
-            return
-        }
-
-        // After Drop check, result must be Include (sealed class has only two cases).
-        // Defensive programming: if cast fails, sampling_rate is omitted and ingest logs it.
-        let samplingResult = result as? SamplingResult.Include
-
-        // Int() conversion needed: KMP Int becomes Int32 in Swift, but iOS uses Int
-        let track = TrackingplanTrack(request: trackRequest,
-                                      provider: provider,
-                                      sampleRate: samplingResult.map { Int($0.effectiveSampleRate) },
-                                      samplingMode: samplingResult?.samplingMode.value,
-                                      sessionId: session.sessionId,
-                                      config: self.config)
+        guard !tracks.isEmpty else { return }
 
         if provider == TrackingplanNetworkManager.trackingplanProvider {
-            self.trackQueue.enqueue(track)
+            tracks.forEach { self.trackQueue.enqueue($0) }
         } else if config.batchSize == 1 {
-            resolveNow(track: track)
+            resolveNow(tracks: tracks)
         } else {
             // Append new tracks and check while timing
-            self.trackQueue.enqueue(track)
+            tracks.forEach { self.trackQueue.enqueue($0) }
             checkAndSend()
+        }
+    }
+
+    /// Samples each event of a Firebase upload on its own, so events sent in the same upload as a
+    /// rarely sampled event are not reported at that event's rate. Included items are grouped by
+    /// rate and sampling mode, and each group becomes one track carrying the upload trimmed to it.
+    /// Returns no tracks when every item is dropped.
+    private func firebaseTracks(upload: FirebaseUpload, trackRequest: TrackingplanTrackRequest,
+                                provider: String,
+                                session: TrackingplanSession) -> [TrackingplanTrack] {
+        struct Group {
+            let include: SamplingResult.Include
+            var itemIndices: Set<Int>
+        }
+
+        var groups: [Group] = []
+        var firstDrop: SamplingResult.Drop?
+        for (index, item) in upload.items.enumerated() {
+            // Items without an event name (a batch's user attributes) get the decision of an
+            // upload with no event names: the session's own, unless a pattern needs no name.
+            let syntheticPayload = FirebasePayloadDecoder.buildSyntheticPayload(
+                eventNames: item.eventName.map { [$0] } ?? [])
+            let result = session.evaluateSamplingDecision(request: TrackingplanShared.Request(
+                provider: provider, endpoint: trackRequest.endpoint, payload: syntheticPayload))
+            guard let include = result as? SamplingResult.Include else {
+                firstDrop = firstDrop ?? (result as? SamplingResult.Drop)
+                continue
+            }
+            if let groupIndex = groups.firstIndex(where: {
+                $0.include.effectiveSampleRate == include.effectiveSampleRate
+                    && $0.include.samplingMode.value == include.samplingMode.value
+            }) {
+                groups[groupIndex].itemIndices.insert(index)
+            } else {
+                groups.append(Group(include: include, itemIndices: [index]))
+            }
+        }
+
+        let method = trackRequest.method ?? "UNKNOWN"
+        guard !groups.isEmpty else {
+            let reason = firstDrop?.reason.value ?? "unknown"
+            logger.debug("Request dropped (reason: \(reason)) \(method) \(trackRequest.endpoint)")
+            return []
+        }
+
+        let keepsOriginal = groups.count == 1 && groups[0].itemIndices.count == upload.items.count
+        if !keepsOriginal {
+            let keptItems = groups.reduce(0) { $0 + $1.itemIndices.count }
+            logger.debug("Firebase upload split into \(groups.count) tracks keeping \(keptItems) " +
+                         "of \(upload.items.count) items \(method) \(trackRequest.endpoint)")
+        }
+
+        return groups.compactMap { group in
+            let request: TrackingplanTrackRequest
+            if keepsOriginal {
+                request = trackRequest
+            } else {
+                guard let payload = upload.trimmedPayload(keeping: group.itemIndices) else {
+                    logger.debug("Could not encode trimmed Firebase upload " +
+                                 "\(method) \(trackRequest.endpoint)")
+                    return nil
+                }
+                request = TrackingplanTrackRequest(copying: trackRequest, postPayload: payload)
+            }
+            return TrackingplanTrack(request: request,
+                                     provider: provider,
+                                     sampleRate: Int(group.include.effectiveSampleRate),
+                                     samplingMode: group.include.samplingMode.value,
+                                     sessionId: session.sessionId,
+                                     config: self.config)
         }
     }
 
@@ -224,9 +287,9 @@ class TrackingplanNetworkManager {
         sendTracks(tracks: rawQueue, completionHandler: completionHandler)
     }
     
-    private func resolveNow(track: TrackingplanTrack) {
-        guard let dictionary = track.dictionary else { return }
-        sendTracks(tracks: [dictionary])
+    private func resolveNow(tracks: [TrackingplanTrack]) {
+        // The tracks of one intercepted request go together, so ingest keeps them in one batch.
+        sendTracks(tracks: tracks.compactMap { $0.dictionary })
     }
     
     private func sendTracks(tracks: [[String: Any]], completionHandler: ((Bool)->Void)? = nil) {
