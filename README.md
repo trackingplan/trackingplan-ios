@@ -8,8 +8,12 @@ Trackingplan will monitor traffic between your app and data destinations and aut
 
 Trackingplan is currently available for Web, iOS and Android. More clients will come soon.
 
-Please request your ```TrackingplanId``` at <a href='https://www.trackingplan.com'>trackingplan.com</a> or write us directly team@trackingplan.com.
+To get your Trackingplan ID, [sign up](https://app.trackingplan.com/signup) and create a tracking plan for your app. The iOS tab of the plan's install step shows its Trackingplan ID; use it in place of `YOUR_TP_ID` in the examples below.
 
+
+## Requirements
+
+iOS 14.0 or later.
 
 ## Install the SDK
 
@@ -17,7 +21,7 @@ The recommended way to install Trackingplan for iOS is using Swift Package Manag
 
 First, add the Trackingplan dependency using Xcode, like so:
 
-In Xcode, go to File -> Swift Packages -> Add Package Dependency...
+In Xcode, go to File -> Add Package Dependencies...
 
 <img src="https://user-images.githubusercontent.com/47759/125598926-ab3b6af9-cf09-4fac-97f8-b3242c9acf21.png" width="300" />
 
@@ -46,7 +50,7 @@ func application(_ application: UIApplication, didFinishLaunchingWithOptions lau
     // Override point for customization after application launch.
 
     // Initialize Trackingplan SDK
-    Trackingplan.initialize(tpId: "#YourTrackingplanId")
+    Trackingplan.initialize(tpId: "YOUR_TP_ID")
 
     return true
 }
@@ -61,16 +65,39 @@ import Trackingplan
 
 All set!
 
+## Configuration options
+
+`Trackingplan.initialize` takes these optional parameters besides `tpId`:
+
+| Parameter | Description | Default |
+| --- | --- | --- |
+| `environment` | Isolates the data of production from other environments, e.g. `"DEV"`. | `"PRODUCTION"` |
+| `tags` | Key-value strings attached to the data sent to Trackingplan. See [Using tags](#using-tags). | `[:]` |
+| `sourceAlias` | Differentiates between sources, e.g. `"ios_app"`. | `"ios"` |
+| `customDomains` | Extends the list of monitored domains. Maps the domain to look for to the alias you want for that analytics destination, e.g. `["mixpanel.com": "Mixpanel"]`. | `[:]` |
+| `debug` | Shows Trackingplan debugging information in the console. | `false` |
+| `dryRun` | Does not send any data to Trackingplan. Requires `debug: true`; otherwise the SDK does not start. | `false` |
+| `trackingplanEndpoint` | For internal use only; please let us know if you need to change it. | |
+
+### Example
+```swift
+Trackingplan.initialize(
+    tpId: "YOUR_TP_ID",
+    environment: "DEV",
+    sourceAlias: "my_ios_app",
+    customDomains: ["my.domain.com": "myanalytics"],
+    debug: true
+)
+```
+
 ## Using tags
-Tags are a pair of key-value strings that will be used for tagging data sent to Trackingplan. They
-can be used from your Trackingplan dashboard for debuging purposes, for example, to filter warnings
-affecting a specific app version, country and so on.
+Tags are a pair of key-value strings that will be used for tagging data sent to Trackingplan. They can be used from your Trackingplan dashboard for debugging purposes, for example, to filter warnings affecting a specific app version, country and so on.
 
 ### Example
 ```swift
 // Initialize Trackingplan SDK
 Trackingplan.initialize(
-    tpId: "#YourTrackingplanId",
+    tpId: "YOUR_TP_ID",
     tags: [
         // "app_version": "1.0.0", Omitted, this is automatically set
         "lang": "en",
@@ -97,18 +124,14 @@ The `updateTags` method:
 - Can be called from any thread (thread-safe)
 - Takes effect immediately for all subsequent tracked events
 
-### Environment
-You can set environment in runtime using the tag builder environment
-app.launchEnvironment.updateValue(value, forKey: TrackingplanTag.environment.rawValue)
-
 ## Can I install SDK using Cocoapods?
 
-Yes, we also sopport installation using Cocoapods.
+Yes, we also support installation using CocoaPods.
 
 First, add the Trackingplan dependency to your Podfile, like so:
 
-```
-pod 'Trackingplan', :git => 'https://github.com/trackingplan/trackingplan-ios.git'
+```ruby
+pod 'Trackingplan', :git => 'https://github.com/trackingplan/trackingplan-ios.git', :tag => '2.2.0'
 ```
 
 Then in your application delegate’s - `application(_:didFinishLaunchingWithOptions:)` method, set up the SDK like so:
@@ -116,12 +139,12 @@ Then in your application delegate’s - `application(_:didFinishLaunchingWithOpt
 ```swift
 // AppDelegate.swift
 func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+    // Override point for customization after application launch.
 
-        // Initialize Trackingplan SDK
-        TrackingplanTag.initialize(tpId: "#YourTrackingplanId")
+    // Initialize Trackingplan SDK
+    Trackingplan.initialize(tpId: "YOUR_TP_ID")
 
-        return true
+    return true
 }
 ```
 
@@ -129,7 +152,7 @@ And of course, import the SDK:
 
 ```swift
 // AppDelegate.swift
-import TrackingplanTag
+import Trackingplan
 ```
 
 All set!
