@@ -17,7 +17,9 @@ Pod::Spec.new do |s|
   :git => 'https://github.com/trackingplan/trackingplan-ios.git',
   :tag => "#{s.version}" }
   s.requires_arc      = true
-  s.source_files = 'Sources/Trackingplan/**/*'
+  s.source_files = 'Sources/Trackingplan/**/*.swift'
+  s.preserve_paths = 'Sources/Trackingplan/External/**/LICENSE'
+  s.resource_bundles = { 'Trackingplan_Privacy' => ['Sources/Trackingplan/PrivacyInfo.xcprivacy'] }
   s.vendored_frameworks = 'Frameworks/TrackingplanShared.xcframework'
   s.dependency 'SwiftProtobuf', '~> 1.31'
 

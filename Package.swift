@@ -23,7 +23,12 @@ let package = Package(
         // Targets can depend on other targets in this package, and on products in packages this package depends on.
         .target(
             name: "Trackingplan",
-            dependencies: ["TrackingplanShared", .product(name: "SwiftProtobuf", package: "swift-protobuf")]),
+            dependencies: [
+                "TrackingplanShared",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ],
+            exclude: ["External/cURL/LICENSE", "External/NetworkInterceptor/LICENSE"],
+            resources: [.copy("PrivacyInfo.xcprivacy")]),
         .binaryTarget(
             name: "TrackingplanShared",
             path: "./Frameworks/TrackingplanShared.xcframework"),
